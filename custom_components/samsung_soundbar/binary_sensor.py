@@ -1,26 +1,37 @@
+"""Mute sensor of the Samsung Soundbar integration."""
+
+from __future__ import annotations
+
 from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .coordinator import SoundbarConfigEntry, SoundbarCoordinator
+from .entity import SoundbarEntity
 
 
-async def async_setup_entry(hass, config_entry, async_add_entities):
-  """Set up the mute sensor of a soundbar."""
-  async_add_entities([MutedSensor(config_entry.runtime_data)])
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: SoundbarConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the mute sensor of a soundbar."""
+    async_add_entities([SoundbarMutedSensor(entry.runtime_data, entry)])
 
 
-class MutedSensor(BinarySensorEntity):
-  """On when the soundbar is muted."""
-  _attr_has_entity_name = True
-  _attr_should_poll = False
-  _attr_name = "Muted"
-  _attr_icon = "mdi:volume-off"
+class SoundbarMutedSensor(SoundbarEntity, BinarySensorEntity):
+    """On when the soundbar is muted."""
 
-  def __init__(self, device):
-    self._device = device
-    self._attr_unique_id = "{0}_muted".format(device.unique_id)
-    self._attr_device_info = device.device_info
+    _attr_translation_key = "muted"
+    _attr_icon = "mdi:volume-off"
 
-  async def async_added_to_hass(self):
-    self.async_on_remove(self._device.async_add_listener(self.async_write_ha_state))
+    def __init__(
+        self, coordinator: SoundbarCoordinator, entry: SoundbarConfigEntry
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, entry, "muted")
 
-  @property
-  def is_on(self):
-    return self._device.is_volume_muted
+    @property
+    def is_on(self) -> bool | None:
+        """Return True if the soundbar is muted."""
+        return self.coordinator.data.muted
